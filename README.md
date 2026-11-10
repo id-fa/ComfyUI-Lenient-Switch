@@ -142,6 +142,8 @@ In **Nodes 2.0** (Vue rendering), selecting the node opens the right-hand proper
 
 A tiny rgthree [FastGroupsBypasser](https://github.com/rgthree/rgthree-comfy)-style helper that bypasses / un-bypasses **one canvas group** with a single toggle. Unlike the Simple Selector nodes it forwards nothing and has no sockets: it only flips the `mode` of the nodes inside the chosen group.
 
+![Screenshot6](docs/screenshot6.png)
+
 ```
 group   [ my group        v ]
 [   ACTIVE   |  BYPASSED    ]   <- large two-segment switch
