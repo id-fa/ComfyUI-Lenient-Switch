@@ -99,18 +99,185 @@ function setSelection(node, widget, key) {
 }
 
 function editLabel(node, widget, slotIndex, event) {
-  const st = parseValue(widget.value);
-  const commit = (v) => {
-    if (v === null || v === undefined) return;
+  const current = parseValue(widget.value).labels[slotIndex] ?? "";
+  openLabelDialog(SLOTS[slotIndex].toUpperCase(), current, event, (v) => {
+    // Re-read the value at commit time (the selection may have changed while
+    // the dialog was open).
+    const st = parseValue(widget.value);
     st.labels[slotIndex] = String(v);
     commitValue(node, widget, st);
-  };
-  const canvas = app.canvas;
-  if (canvas && typeof canvas.prompt === "function") {
-    canvas.prompt("Label / group name", st.labels[slotIndex] ?? "", commit, event);
-  } else {
-    commit(window.prompt("Label / group name", st.labels[slotIndex] ?? ""));
+  });
+}
+
+// ----- label edit dialog -----------------------------------------------------
+//
+// A small DOM popup with two rows:
+//   1. a dropdown of the canvas group names + a small re-scan button
+//   2. a free-text input
+// The free text wins: the dropdown is used only when the text is empty.
+
+const NO_GROUP = ""; // value of the "(none)" dropdown entry
+let closeLabelDialog = null; // closes the currently open dialog, if any
+
+function groupTitles() {
+  const set = new Set();
+  for (const g of getGroups()) {
+    const t = String(g.title ?? "").trim();
+    if (t) set.add(t);
   }
+  return [...set].sort((a, b) => a.localeCompare(b));
+}
+
+function el(tag, style, props) {
+  const e = document.createElement(tag);
+  if (style) Object.assign(e.style, style);
+  if (props) Object.assign(e, props);
+  return e;
+}
+
+function openLabelDialog(slotLetter, current, event, onCommit) {
+  closeLabelDialog?.();
+
+  const fieldStyle = {
+    background: "var(--comfy-input-bg, #222)",
+    color: "var(--input-text, #ddd)",
+    border: "1px solid var(--border-color, #4e4e4e)",
+    borderRadius: "4px",
+    padding: "4px 6px",
+    font: "inherit",
+    minWidth: "0",
+    boxSizing: "border-box",
+  };
+  const buttonStyle = { ...fieldStyle, cursor: "pointer", flex: "0 0 auto" };
+  const rowStyle = { display: "flex", gap: "4px", alignItems: "center" };
+
+  const root = el("div", {
+    position: "fixed",
+    zIndex: "10000",
+    width: "280px",
+    display: "flex",
+    flexDirection: "column",
+    gap: "6px",
+    padding: "8px",
+    background: "var(--comfy-menu-bg, #353535)",
+    color: "var(--input-text, #ddd)",
+    border: "1px solid var(--border-color, #4e4e4e)",
+    borderRadius: "6px",
+    boxShadow: "0 4px 16px rgba(0,0,0,0.5)",
+    font: "12px Arial, sans-serif",
+  });
+
+  const title = el("div", { opacity: "0.8" }, {
+    textContent: `${slotLetter}: label / group name`,
+  });
+
+  // Row 1: group dropdown + re-scan.
+  const row1 = el("div", rowStyle);
+  const select = el("select", { ...fieldStyle, flex: "1 1 auto" }, {
+    title: "Canvas group names",
+  });
+  const rescan = el("button", { ...buttonStyle, padding: "4px 7px" }, {
+    type: "button",
+    textContent: "⟳",
+    title: "Re-scan groups",
+  });
+  row1.append(select, rescan);
+
+  // Row 2: free text (wins over the dropdown when not empty).
+  const text = el("input", { ...fieldStyle, width: "100%" }, {
+    type: "text",
+    placeholder: "free text (overrides the dropdown)",
+  });
+
+  const row3 = el("div", { ...rowStyle, justifyContent: "flex-end" });
+  const cancel = el("button", buttonStyle, {
+    type: "button",
+    textContent: "Cancel",
+  });
+  const ok = el("button", buttonStyle, { type: "button", textContent: "OK" });
+  row3.append(cancel, ok);
+
+  root.append(title, row1, text, row3);
+
+  const fillGroups = (wanted) => {
+    const titles = groupTitles();
+    select.replaceChildren(
+      el("option", null, { value: NO_GROUP, textContent: "(none)" }),
+      ...titles.map((t) => el("option", null, { value: t, textContent: t })),
+    );
+    select.value = titles.includes(wanted) ? wanted : NO_GROUP;
+  };
+  // Show the dropdown as inactive while the free text overrides it.
+  const syncDim = () => {
+    select.style.opacity = text.value.trim() ? "0.45" : "1";
+  };
+
+  // Initial state: a label that is an existing group name goes to the dropdown,
+  // anything else to the free text.
+  const cur = String(current ?? "").trim();
+  fillGroups(cur);
+  if (select.value === NO_GROUP) text.value = cur;
+  syncDim();
+
+  const close = () => {
+    document.removeEventListener("pointerdown", onOutside, true);
+    root.remove();
+    if (closeLabelDialog === close) closeLabelDialog = null;
+  };
+  const commit = () => {
+    const free = text.value.trim();
+    const v = free || select.value;
+    close();
+    onCommit(v);
+  };
+  const onOutside = (e) => {
+    if (!root.contains(e.target)) close();
+  };
+
+  rescan.addEventListener("click", () => fillGroups(select.value));
+  text.addEventListener("input", syncDim);
+  // Picking from the dropdown clears the free text, so the pick takes effect.
+  select.addEventListener("change", () => {
+    text.value = "";
+    syncDim();
+  });
+  ok.addEventListener("click", commit);
+  cancel.addEventListener("click", close);
+  root.addEventListener("keydown", (e) => {
+    e.stopPropagation(); // keep ComfyUI's canvas shortcuts (Delete etc.) out
+    if (e.key === "Enter") {
+      e.preventDefault();
+      commit();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+    }
+  });
+  // Don't let clicks inside the dialog reach the canvas.
+  for (const t of ["pointerdown", "mousedown", "wheel", "dblclick"]) {
+    root.addEventListener(t, (e) => e.stopPropagation());
+  }
+
+  document.body.append(root);
+  closeLabelDialog = close;
+
+  // Place at the click position, kept inside the viewport.
+  const r = root.getBoundingClientRect();
+  const cx = event?.clientX ?? window.innerWidth / 2;
+  const cy = event?.clientY ?? window.innerHeight / 2;
+  const x = Math.max(8, Math.min(cx - 20, window.innerWidth - r.width - 8));
+  const y = Math.max(8, Math.min(cy + 12, window.innerHeight - r.height - 8));
+  root.style.left = `${x}px`;
+  root.style.top = `${y}px`;
+
+  // Defer: the opening click/double-click must not count as an outside click,
+  // and the canvas would steal the focus back within the same event.
+  setTimeout(() => {
+    if (closeLabelDialog !== close) return;
+    document.addEventListener("pointerdown", onOutside, true);
+    (select.value === NO_GROUP ? text : select).focus();
+    if (document.activeElement === text) text.select();
+  }, 0);
 }
 
 // Map a NODE-relative y to a row index using the widget's own top (`widget.y`,

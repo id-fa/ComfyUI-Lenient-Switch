@@ -107,7 +107,10 @@ Instead of the stock dropdown, this node shows an **exclusive checkbox list** (r
 ```
 
 - **Click a row** to select that slot (or `none`). Flow behavior is identical to the plain node.
-- **Double-click a slot row** to edit that slot's label in an inline dialog. (`none` has no label.)
+- **Double-click a slot row** to edit that slot's label in a small popup (`none` has no label):
+  - a **dropdown of the group names** on the canvas, with a small `⟳` button to re-scan them;
+  - a **free-text field** — if it is not empty it **wins over the dropdown**. Picking from the dropdown clears the text.
+  - `Enter` / OK applies, `Esc` / Cancel / clicking outside discards. Choosing `(none)` with an empty text clears the label.
 
 The selector is a single custom widget: the choice and all five labels are stored together as the widget's value (a small JSON blob) and forwarded to the node — there is no separate dropdown or label fields. The selected slot's label is still re-emitted on the `label` output.
 
