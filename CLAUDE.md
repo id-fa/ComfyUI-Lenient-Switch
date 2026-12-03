@@ -4,11 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this project is
 
-A small ComfyUI custom node package containing three switch nodes plus one frontend-only helper node:
+A small ComfyUI custom node package containing three switch nodes, one string selector node, plus one frontend-only helper node:
 
 - `LenientSwitch` — picks the first slot (A–E) whose **per-slot condition** is truthy. The condition input is decoupled from the pass-through source. See `README.md` for the user-facing spec.
 - `SimpleSelectorSwitch` — picks the source explicitly chosen via a `select` dropdown (`none / A / B / C / D / E`). Carries five single-line `label_a`–`label_e` fields as per-slot memos, and re-emits the chosen slot's label as a second `STRING` output.
 - `SimpleSelectorSwitchAdvanced` — subclass of `SimpleSelectorSwitch` with **identical server-side behavior** plus one extra `bypass_unselected_groups` toggle that is acted on **only by a frontend JS extension** (`web/simple_selector_group_bypass.js`), rgthree-FastGroupsBypasser-style. This is the only *Python* node in the package with any frontend.
+- `StringSelectorGUI` (display name `String Selector (GUI)`) — a dropdown of user-defined strings edited on the node itself (`string_selector_node.py` + `web/string_selector.js`). See the section below.
 - `Group Bypass Toggle` — a **frontend-only virtual node** (`web/group_bypass_toggle.js`, no Python class, registered via `registerCustomNodes` like rgthree's Fast Groups Bypasser). One dropdown of canvas group names (filled by a `re-scan groups` button), one `bypass` toggle that sets every node inside the exactly-matching group(s) to BYPASS / ALWAYS. See the section below.
 
 The Python nodes are registered with ComfyUI via the standard `NODE_CLASS_MAPPINGS` / `NODE_DISPLAY_NAME_MAPPINGS` exports in `__init__.py`. It has **no Python dependencies** (`pyproject.toml` lists none beyond dev tooling). `LenientSwitch` and `SimpleSelectorSwitch` are pure Python with **no frontend JS** (`SimpleSelectorSwitch` uses ComfyUI's stock COMBO widget); `SimpleSelectorSwitchAdvanced` ships JS, and `Group Bypass Toggle` is JS only. Everything in `web/` is served via `WEB_DIRECTORY = "./web"` in `__init__.py` (ComfyUI loads every top-level `.js` in that directory).
@@ -17,7 +18,7 @@ The Python nodes are registered with ComfyUI via the standard `NODE_CLASS_MAPPIN
 
 ## Architecture notes
 
-Both nodes live in `lenient_switch_node.py` and share `AnyType`/`any_type`, the `_NOT_PROVIDED` sentinel, and the `ExecutionBlocker` try/except import. Several pieces are non-obvious and easy to break:
+The switch nodes live in `lenient_switch_node.py` (`StringSelectorGUI` has its own `string_selector_node.py`; `__init__.py` merges both files' mappings) and share `AnyType`/`any_type`, the `_NOT_PROVIDED` sentinel, and the `ExecutionBlocker` try/except import. Several pieces are non-obvious and easy to break:
 
 - **`AnyType` wildcard trick.** `RETURN_TYPES` uses `any_type` — an `str` subclass with `__eq__` always True and `__ne__` always False so ComfyUI's type checker accepts any upstream/downstream type. Do not "simplify" this to a plain `"*"` string; the equality overrides are what defeats the type check.
 - **`ExecutionBlocker` is imported under try/except.** `from comfy_execution.graph import ExecutionBlocker` only resolves at ComfyUI runtime (Pyright will flag it as unresolved — that is expected). Both `block_on_all_false` (LenientSwitch) and `block_on_none_selected` (SimpleSelectorSwitch) silently become no-ops if the import fails, so the nodes degrade gracefully on older ComfyUI versions.
@@ -73,6 +74,18 @@ The big idea: instead of a stock `select` COMBO + five `label_*` STRING widgets,
     - BYPASS is applied **before** ALWAYS so a node shared between the selected and an unselected group ends up enabled (selected wins).
     - The selector node itself is never bypassed (`if (n === node) continue`).
     - Triggers: `setSelection`/`editLabel`, the wrapped `bypass_unselected_groups` callback, and `afterConfigureGraph` (load). Group membership is **spatial** (`recomputeInsideNodes()`), so structural group edits only re-apply on the next selection/label change — documented in README, not a bug.
+
+### String Selector (GUI) specifics (`string_selector_node.py` + `web/string_selector.js`)
+
+Same "ONE first-class custom widget" shape as the Advanced selector: `INPUT_TYPES` declares a single `selector` input of custom type **`LENIENT_STRING_SELECTOR`** (registered via `getCustomWidgets`, widget `.type` `lenient_string_selector`) plus one optional `input_string` (`STRING`, `forceInput`, **lazy**). Outputs are `string` / `label` (both `STRING`).
+
+- **The widget value is a JSON string** `{"text", "mode", "index", "label", "value"}`. `text` is the raw list as typed in the editor; `mode` is `item` / `passthrough` / `empty`; `label` / `value` are the selected entry **already resolved by the JS**. **The JS is the only parser of the list syntax** (`parseItems`: one choice per trimmed line, blank lines dropped, `//` prefix = commented out, `[label]text`, `[]text` = verbatim text / `[]` = empty entry). Python never parses `text` — do not add a second parser there; `run` only reads `mode`/`label`/`value`.
+- **Python does exactly two things to an item**: turns the literal two characters `
+` in `value` into a newline, and falls back to the (converted) string when `label` is empty. Passthrough returns `(input_string, input_string)` (`""` when unconnected); `empty` and any malformed value return `("", "")`.
+- **`input_string` is lazy**: `check_lazy_status` requests it only in passthrough mode and only when the key is in `kwargs` (same "never request an unconnected input" guard as the switches).
+- **Selection survives list edits** via `reselect`: same label+value → same label → same value → same line position *only if the entry count is unchanged* (an in-place edit of an unlabeled line) → otherwise `(empty string)`. Falling back to empty (not "the next line") when the selected entry is removed/commented out is deliberate.
+- **UI**: one canvas-drawn row — dropdown box + `edit` button — and a dim value preview under it (`ROW_H` + `PREVIEW_H`; only the top row is clickable). Both open DOM popups built on the shared `openPopup` shell (same deferred-`setTimeout(0)` focus / outside-click trick as `openLabelDialog`): the choice menu closes on outside click; the **editor does not** (a stray click must not discard typed text — only Cancel / Esc / OK / Ctrl+Enter close it). The textarea is no-wrap (one line = one choice) and opens with the caret at the start so long lines don't open scrolled right.
+- **Click plumbing** (verified live in both renderers on frontend 1.59): classic uses `onPointerDown` + `pointer.onClick`; it returns `false` early when `LiteGraph.vueNodesMode` is set, because there `graph_mouse` is stale and a one-row widget could be "hit" by accident. Vue uses `mouse` on pointer UP with a node-relative `pos` (subtract `widget.y`; the `pointerdown` it also forwards carries canvas-local coords and is ignored). The Vue per-widget canvas starts at node x=0 and is ~24px narrower than the node, so `rightMargin()` is 0 there (classic: `MARGIN`) and x hit-testing uses the width captured in `draw` (`_drawWidth`).
 
 ### Group Bypass Toggle specifics (`web/group_bypass_toggle.js`)
 

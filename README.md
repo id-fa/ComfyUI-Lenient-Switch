@@ -168,6 +168,55 @@ Behavior notes:
 - A group name that no longer exists stays selectable in the dropdown so a saved workflow never silently loses its target; it simply matches nothing until a group with that name exists again.
 - Works in both the classic canvas and **Nodes 2.0** (Vue) rendering. The dropdown and the button are stock ComfyUI widgets; the switch is a small canvas-drawn widget (so it can be bigger than the stock toggle in Nodes 2.0).
 
+## String Selector (GUI)
+
+- Category: `Lenient Switch`
+- Display name: `String Selector (GUI)`
+- Class: `StringSelectorGUI`
+
+A dropdown of **your own strings**, defined right on the node — no external file, no extra nodes.
+
+```
+[ Blue                    ▼ ] [ edit ]
+blue sky, clouds                          <- value preview
+```
+
+- Click the **dropdown** to pick a choice.
+- Click **edit** to open the list editor. Every line becomes one choice (blank lines are ignored). `Ctrl+Enter` / OK applies, `Esc` / Cancel discards.
+
+### List syntax
+
+| Line | Result |
+| --- | --- |
+| `red apple` | Choice `red apple`; the label is the text itself |
+| `[Blue]blue sky, clouds` | Choice shown as `Blue`; outputs string `blue sky, clouds` and label `Blue` |
+| `// anything` | Commented out — temporarily not offered as a choice |
+| `first line\nsecond line` | `\n` becomes a real line break in the output string |
+| `[]` | An empty-string choice. `[]text` also outputs `text` verbatim — use it when the text itself starts with `[...]` |
+
+Two choices are always available at the top of the dropdown:
+
+- `(empty string)` — outputs `""`.
+- `(passthrough: input_string)` — forwards the `input_string` input as is.
+
+### Inputs / outputs
+
+| Input | Required | Purpose |
+| --- | --- | --- |
+| `selector` | yes | The dropdown + editor widget |
+| `input_string` | no | STRING forwarded only when `(passthrough: input_string)` is selected. For every other choice it is ignored, and its upstream is not even evaluated (lazy) |
+
+| Output | Type | Meaning |
+| --- | --- | --- |
+| `string` | STRING | The selected choice's text (with `\n` turned into line breaks), the `input_string` for passthrough, or `""` |
+| `label` | STRING | The selected choice's label. Same as `string` when the choice has no label (and for passthrough) |
+
+Notes:
+
+- When you edit the list, the current selection follows its entry (same label, or same text). If the entry was removed or commented out, the selection falls back to `(empty string)`.
+- The list and the selection are stored together in the widget's value (a small JSON blob), so they are saved with the workflow.
+- Works in both the classic canvas and **Nodes 2.0** (Vue) rendering.
+
 ## Installation
 
 Clone into your ComfyUI `custom_nodes` directory:
