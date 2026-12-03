@@ -176,6 +176,9 @@ Behavior notes:
 
 A dropdown of **your own strings**, defined right on the node — no external file, no extra nodes.
 
+![Screenshot7b](docs/screenshot7b.png)
+![Screenshot7](docs/screenshot7.png)
+
 ```
 [ Blue                    ▼ ] [ edit ]
 blue sky, clouds                          <- value preview
