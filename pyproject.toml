@@ -1,6 +1,6 @@
 [project]
 name = "lenient-switch"
-version = "0.1.0"
+version = "0.1.1"
 description = "A switcher that allows specify conditions and inputs/outputs individually"
 readme = "README.md"
 license = {text = "MIT license"}

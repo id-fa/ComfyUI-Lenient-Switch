@@ -220,6 +220,31 @@ Notes:
 - The list and the selection are stored together in the widget's value (a small JSON blob), so they are saved with the workflow.
 - Works in both the classic canvas and **Nodes 2.0** (Vue) rendering.
 
+## String to Combo (Cast)
+
+- Category: `Lenient Switch`
+- Display name: `String to Combo (Cast)`
+- Class: `StringToCombo`
+
+Lets a **STRING drive a dropdown (COMBO) input** — for example feeding `16:9` / `4:3` into a node's `aspect_ratio` input. ComfyUI does not allow a STRING → COMBO link by itself; this node re-emits the string through a wildcard output, which every dropdown input accepts.
+
+```
+String Selector (GUI) ──string──▶ String to Combo (Cast) ──combo──▶ aspect_ratio
+```
+
+| Input | Required | Purpose |
+| --- | --- | --- |
+| `string` | yes | The choice to send. Type it on the node, or link a STRING to it. Surrounding whitespace is trimmed |
+
+| Output | Type | Meaning |
+| --- | --- | --- |
+| `combo` | any | The same string, connectable to any dropdown input |
+
+Notes:
+
+- The string must match one of the target dropdown's choices **exactly** (`16:9`, not `16 : 9` or `16x9`). ComfyUI does not check a linked dropdown value against its choice list, so an unknown value is only rejected by the target node itself when it runs.
+- Not limited to aspect ratios: it works for any dropdown input (sampler, scheduler, model name, ...).
+
 ## Installation
 
 Clone into your ComfyUI `custom_nodes` directory:

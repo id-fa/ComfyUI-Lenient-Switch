@@ -1,5 +1,7 @@
 import json
 
+from .lenient_switch_node import any_type
+
 _MODE_EMPTY = "empty"
 _MODE_PASSTHROUGH = "passthrough"
 _MODE_ITEM = "item"
@@ -105,10 +107,51 @@ class StringSelectorGUI:
         return ("", "")
 
 
+class StringToCombo:
+    """Re-emit a STRING through a wildcard output so it can drive a COMBO input.
+
+    ComfyUI refuses a STRING -> COMBO link (e.g. into an `aspect_ratio`
+    dropdown) on type grounds only; a *linked* input skips the "value not in
+    list" check entirely. So the cast is just a type change: the output is
+    `any_type` (not "COMBO" — V1 nodes declare a combo as the option list
+    itself, which a plain "COMBO" string does not match). See CLAUDE.md.
+    """
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "string": (
+                    "STRING",
+                    {
+                        "default": "",
+                        "multiline": False,
+                        "tooltip": (
+                            "Must match one of the target dropdown's choices "
+                            "exactly, e.g. 16:9 (surrounding whitespace is "
+                            "trimmed). The target node, not this one, rejects "
+                            "an unknown value."
+                        ),
+                    },
+                ),
+            },
+        }
+
+    RETURN_TYPES = (any_type,)
+    RETURN_NAMES = ("combo",)
+    FUNCTION = "run"
+    CATEGORY = "Lenient Switch"
+
+    def run(self, string):
+        return (str(string).strip(),)
+
+
 NODE_CLASS_MAPPINGS = {
     "StringSelectorGUI": StringSelectorGUI,
+    "StringToCombo": StringToCombo,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
     "StringSelectorGUI": "String Selector (GUI)",
+    "StringToCombo": "String to Combo (Cast)",
 }
