@@ -31,6 +31,8 @@
 //     them, Vue shows a two-button toggle group).
 import { app } from "../../scripts/app.js";
 
+// Also listed in ../node_list.json for ComfyUI Manager's crawler (it only
+// scans .py files) — keep the two in sync.
 const NODE_TYPE = "Group Bypass Toggle (Lenient Switch)";
 const NODE_TITLE = "Group Bypass Toggle";
 const NONE = "(none)";

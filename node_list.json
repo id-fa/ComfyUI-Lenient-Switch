@@ -1,0 +1,3 @@
+{
+    "Group Bypass Toggle (Lenient Switch)": "Frontend-only virtual node (web/group_bypass_toggle.js): sets every node inside the chosen canvas group to BYPASS / ALWAYS."
+}
