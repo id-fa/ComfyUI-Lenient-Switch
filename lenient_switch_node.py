@@ -492,14 +492,5 @@ class SimpleSelectorSwitchAdvanced:
         return (src, label)
 
 
-NODE_CLASS_MAPPINGS = {
-    "LenientSwitch": LenientSwitch,
-    "SimpleSelectorSwitch": SimpleSelectorSwitch,
-    "SimpleSelectorSwitchAdvanced": SimpleSelectorSwitchAdvanced,
-}
-
-NODE_DISPLAY_NAME_MAPPINGS = {
-    "LenientSwitch": "Lenient Switch",
-    "SimpleSelectorSwitch": "Simple Selector (Switch)",
-    "SimpleSelectorSwitchAdvanced": "Simple Selector (Switch) Advanced",
-}
+# Node registration (NODE_CLASS_MAPPINGS / NODE_DISPLAY_NAME_MAPPINGS) lives in
+# __init__.py as static dict literals.

@@ -19,7 +19,7 @@ The Python nodes are registered with ComfyUI via the standard `NODE_CLASS_MAPPIN
 
 ## Architecture notes
 
-The switch nodes live in `lenient_switch_node.py` (`StringSelectorGUI` has its own `string_selector_node.py`; `__init__.py` merges both files' mappings) and share `AnyType`/`any_type`, the `_NOT_PROVIDED` sentinel, and the `ExecutionBlocker` try/except import. Several pieces are non-obvious and easy to break:
+The switch nodes live in `lenient_switch_node.py` (`StringSelectorGUI` / `StringToCombo` have their own `string_selector_node.py`; `__init__.py` imports the classes from both files and holds the **only** `NODE_CLASS_MAPPINGS` / `NODE_DISPLAY_NAME_MAPPINGS`, written as static dict literals so ComfyUI Manager's crawler can read them without importing — do not go back to merging per-file dicts with `**`, and add new nodes to both literals there) and share `AnyType`/`any_type`, the `_NOT_PROVIDED` sentinel, and the `ExecutionBlocker` try/except import. Several pieces are non-obvious and easy to break:
 
 - **`AnyType` wildcard trick.** `RETURN_TYPES` uses `any_type` — an `str` subclass with `__eq__` always True and `__ne__` always False so ComfyUI's type checker accepts any upstream/downstream type. Do not "simplify" this to a plain `"*"` string; the equality overrides are what defeats the type check.
 - **`ExecutionBlocker` is imported under try/except.** `from comfy_execution.graph import ExecutionBlocker` only resolves at ComfyUI runtime (Pyright will flag it as unresolved — that is expected). Both `block_on_all_false` (LenientSwitch) and `block_on_none_selected` (SimpleSelectorSwitch) silently become no-ops if the import fails, so the nodes degrade gracefully on older ComfyUI versions.

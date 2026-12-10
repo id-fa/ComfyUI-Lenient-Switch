@@ -1,18 +1,28 @@
 from .lenient_switch_node import (
-    NODE_CLASS_MAPPINGS as _SWITCH_CLASSES,
+    LenientSwitch,
+    SimpleSelectorSwitch,
+    SimpleSelectorSwitchAdvanced,
 )
-from .lenient_switch_node import (
-    NODE_DISPLAY_NAME_MAPPINGS as _SWITCH_NAMES,
-)
-from .string_selector_node import (
-    NODE_CLASS_MAPPINGS as _STRING_CLASSES,
-)
-from .string_selector_node import (
-    NODE_DISPLAY_NAME_MAPPINGS as _STRING_NAMES,
-)
+from .string_selector_node import StringSelectorGUI, StringToCombo
 
-NODE_CLASS_MAPPINGS = {**_SWITCH_CLASSES, **_STRING_CLASSES}
-NODE_DISPLAY_NAME_MAPPINGS = {**_SWITCH_NAMES, **_STRING_NAMES}
+# Written out as plain dict literals (no merging / unpacking) on purpose:
+# ComfyUI Manager's crawler reads these statically, without importing the
+# package, so every node has to be spelled out here.
+NODE_CLASS_MAPPINGS = {
+    "LenientSwitch": LenientSwitch,
+    "SimpleSelectorSwitch": SimpleSelectorSwitch,
+    "SimpleSelectorSwitchAdvanced": SimpleSelectorSwitchAdvanced,
+    "StringSelectorGUI": StringSelectorGUI,
+    "StringToCombo": StringToCombo,
+}
+
+NODE_DISPLAY_NAME_MAPPINGS = {
+    "LenientSwitch": "Lenient Switch",
+    "SimpleSelectorSwitch": "Simple Selector (Switch)",
+    "SimpleSelectorSwitchAdvanced": "Simple Selector (Switch) Advanced",
+    "StringSelectorGUI": "String Selector (GUI)",
+    "StringToCombo": "String to Combo (Cast)",
+}
 
 # Serves web/: SimpleSelectorSwitchAdvanced's frontend extension
 # (simple_selector_group_bypass.js), String Selector (GUI)'s widget

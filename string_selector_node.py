@@ -146,12 +146,5 @@ class StringToCombo:
         return (str(string).strip(),)
 
 
-NODE_CLASS_MAPPINGS = {
-    "StringSelectorGUI": StringSelectorGUI,
-    "StringToCombo": StringToCombo,
-}
-
-NODE_DISPLAY_NAME_MAPPINGS = {
-    "StringSelectorGUI": "String Selector (GUI)",
-    "StringToCombo": "String to Combo (Cast)",
-}
+# Node registration (NODE_CLASS_MAPPINGS / NODE_DISPLAY_NAME_MAPPINGS) lives in
+# __init__.py as static dict literals.
