@@ -34,6 +34,8 @@ import { app } from "../../scripts/app.js";
 // Also listed in ../node_list.json for ComfyUI Manager's crawler (it only
 // scans .py files) — keep the two in sync.
 const NODE_TYPE = "Group Bypass Toggle (Lenient Switch)";
+// Comfy Registry id of this pack — must equal `[project].name` in pyproject.toml.
+const CNR_ID = "lenient-switch";
 const NODE_TITLE = "Group Bypass Toggle";
 const NONE = "(none)";
 const MODE_ALWAYS = 0; // LiteGraph.ALWAYS
@@ -247,6 +249,13 @@ app.registerExtension({
         super(title);
         this.isVirtualNode = true;
         this.serialize_widgets = true;
+
+        // ComfyUI Manager stamps `properties.cnr_id` only on nodes that have a
+        // Python `python_module`; a frontend-only node gets nothing, so a
+        // workflow opened without this pack could not be traced back to it.
+        // Declare the Comfy Registry id (pyproject `[project].name`) ourselves.
+        this.properties ??= {};
+        this.properties.cnr_id = CNR_ID;
 
         this.addWidget(
           "combo",
