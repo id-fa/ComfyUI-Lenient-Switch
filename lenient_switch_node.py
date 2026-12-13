@@ -42,13 +42,6 @@ class LenientSwitch:
         )
         return {
             "required": {
-                "source_a": (
-                    any_type,
-                    {
-                        "tooltip": "Pass-through source for slot A (any type).",
-                        "lazy": True,
-                    },
-                ),
                 "treat_zero_as_false": ("BOOLEAN", {"default": True}),
                 "treat_empty_string_as_false": ("BOOLEAN", {"default": True}),
                 "evaluate_boolean": ("BOOLEAN", {"default": True}),
@@ -60,6 +53,20 @@ class LenientSwitch:
                 ),
             },
             "optional": {
+                # source_a is optional like the others: a required input whose
+                # upstream node is muted (its link is dropped from the prompt)
+                # would fail validation instead of falling through to slot B.
+                "source_a": (
+                    any_type,
+                    {
+                        "tooltip": (
+                            "Pass-through source for slot A (any type). If nothing "
+                            "arrives here (unconnected, or the upstream node is "
+                            "muted), the next slot is tried."
+                        ),
+                        "lazy": True,
+                    },
+                ),
                 "source_b": (
                     any_type,
                     {
@@ -166,7 +173,6 @@ class LenientSwitch:
 
     def run(
         self,
-        source_a,
         treat_zero_as_false,
         treat_empty_string_as_false,
         evaluate_boolean,
@@ -175,13 +181,7 @@ class LenientSwitch:
         bypass_unselected,
         **kwargs,
     ):
-        sources = {
-            "a": source_a,
-            "b": kwargs.get("source_b", _NOT_PROVIDED),
-            "c": kwargs.get("source_c", _NOT_PROVIDED),
-            "d": kwargs.get("source_d", _NOT_PROVIDED),
-            "e": kwargs.get("source_e", _NOT_PROVIDED),
-        }
+        sources = {slot: kwargs.get(f"source_{slot}", _NOT_PROVIDED) for slot in SLOTS}
         conditions = {
             slot: kwargs.get(f"pass_if_{slot}", _NOT_PROVIDED) for slot in SLOTS
         }

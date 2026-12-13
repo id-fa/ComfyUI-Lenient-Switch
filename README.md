@@ -20,8 +20,7 @@ Most switch nodes force you to choose a slot based on the same value you forward
 
 | Slot | Required | Purpose |
 | --- | --- | --- |
-| `source_a` | yes | Pass-through source (any type) |
-| `source_b`, `source_c`, `source_d`, `source_e` | no | Additional pass-through sources |
+| `source_a` … `source_e` | no | Pass-through sources (any type). A slot that receives nothing — unconnected, or its upstream node is muted — is skipped and the next slot is tried |
 | `pass_if_a` … `pass_if_e` | no | Per-slot truthiness test (**not** a CONDITIONING input). If unconnected, the matching `source_X` is used as the condition |
 
 Toggles (required):
@@ -52,7 +51,7 @@ Slots whose `pass_if_X` is *unconnected* are always evaluated. Their condition i
 
 ### Evaluation order
 
-Slots are tested in the order **A → B → C → D → E**. Slots whose `source_X` is not connected (C/D/E only) are skipped. The first slot whose condition evaluates truthy wins, and its `source_X` value is forwarded.
+Slots are tested in the order **A → B → C → D → E**. Slots whose `source_X` is not connected (or whose upstream node is muted) are skipped. The first slot whose condition evaluates truthy wins, and its `source_X` value is forwarded.
 
 ## Simple Selector (Switch)
 
@@ -244,6 +243,51 @@ Notes:
 
 - The string must match one of the target dropdown's choices **exactly** (`16:9`, not `16 : 9` or `16x9`). ComfyUI does not check a linked dropdown value against its choice list, so an unknown value is only rejected by the target node itself when it runs.
 - Not limited to aspect ratios: it works for any dropdown input (sampler, scheduler, model name, ...).
+
+## Numbers to List (Pack) / List to Numbers (Unpack)
+
+- Category: `Lenient Switch`
+- Display names: `Numbers to List (Pack)` / `List to Numbers (Unpack)`
+- Classes: `NumberListPack` / `NumberListUnpack`
+
+A pair of nodes that bundle several numbers into **one list** and split that list back into the original numbers — **all or nothing**, never a half-filled state. Handy for moving a set of values (e.g. width + height) over a single wire, or through a switch.
+
+```
+width  ─▶ value_1 ┐                                      ┌ value_1 ─▶ width
+height ─▶ value_2 ┴ Numbers to List ──list──▶ List to Numbers ┴ value_2 ─▶ height
+```
+
+Both nodes have a `count` widget (1–16) that sets how many `value_N` slots the node shows. Lowering it removes the last slots (and their links).
+
+### Numbers to List (Pack)
+
+| Input | Required | Purpose |
+| --- | --- | --- |
+| `count` | yes | Number of `value_N` input slots |
+| `value_1` … `value_N` | no | INT or FLOAT |
+
+| Output | Type | Meaning |
+| --- | --- | --- |
+| `list` | NUMBER_LIST | `[value_1, …, value_N]` when **every** slot received a number; otherwise the empty list `[]` |
+
+A slot "received a number" when it is connected and carries an INT or FLOAT. `0` is a perfectly valid number. An unconnected slot, `None` (e.g. from a switch that matched nothing), a string or a boolean makes the whole output `[]`.
+
+### List to Numbers (Unpack)
+
+| Input | Required | Purpose |
+| --- | --- | --- |
+| `list` | yes | The list from the pack node |
+| `count` | yes | Number of `value_N` output slots — must equal the list's length |
+
+| Output | Type | Meaning |
+| --- | --- | --- |
+| `value_1` … `value_N` | any | The numbers, in order, each with the type (INT / FLOAT) it was packed with. **All** are `None` when the list does not hold exactly `count` numbers (empty list, different length, not a list) |
+
+Notes:
+
+- The list is a single value (a plain Python list), not a ComfyUI batch list — downstream nodes run once.
+- An empty list is falsy for **Lenient Switch** (`treat_empty_list_as_false`), so an incomplete pack is skipped by the switch like any other missing value.
+- The slot count is changed by a small frontend script; it works in both the classic canvas and **Nodes 2.0** (Vue) rendering.
 
 ## Installation
 
